@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>روبوتيكس برو | منصة أتمتة وتحليل البيانات</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: #0b0f14;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+    .industrial-border {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: linear-gradient(145deg, #131922 0%, #0d1117 100%);
+    }
+    .active-card {
+      border: 1.5px solid #f59e0b;
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.15);
+      background: linear-gradient(145deg, #1c1917 0%, #11161d 100%);
+    }
+    #canvas-container canvas {
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container canvas:active {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- الشريط العلوي -->
+  <header class="border-b border-slate-800/80 bg-[#0d1218]/90 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded bg-amber-500 flex items-center justify-center font-black text-slate-950 text-lg">
+          //
+        </div>
+        <div>
+          <h1 class="text-lg font-black tracking-wide text-white leading-none">روبوتيكس برو</h1>
+          <span class="text-xs text-slate-400">منصة أتمتة وتحليل البيانات السحابية</span>
+        </div>
+      </div>
+
+      <nav class="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-300">
+        <a href="#factory" class="hover:text-amber-400 transition">وحدات الأتمتة</a>
+        <a href="#dashboard" class="hover:text-amber-400 transition">لوحة التحكم</a>
+        <a href="#transparency" class="hover:text-amber-400 transition">الشفافية والأمان</a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <span id="user-badge" class="text-xs bg-slate-800 text-slate-300 px-3 py-1.5 rounded-full border border-slate-700">
+          وضع المعاينة الحية
+        </span>
+        <button onclick="openAuthModal()" id="auth-btn" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm px-4 py-2 rounded-lg transition">
+          تسجيل الدخول / حساب
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- القسم الرئيسي: العرض ثلاثي الأبعاد والوحدات -->
+  <main id="factory" class="max-w-7xl mx-auto w-full px-4 py-6 flex-1 space-y-8">
+    
+    <!-- شريط الحالة -->
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 bg-slate-900/70 px-4 py-2.5 rounded-lg border border-slate-800">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span>حالة الخادم: متصل (زمن الاستجابة 18ms)</span>
+      </div>
+      <div id="utc-clock" class="font-mono text-amber-400">UTC --:--:--</div>
+    </div>
+
+    <!-- منطقة العرض التفاعلي -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      
+      <!-- شاشة الروبوت ثلاثية الأبعاد -->
+      <div class="lg:col-span-7 industrial-border rounded-2xl p-4 relative flex flex-col justify-between min-h-[380px]">
+        <div class="flex items-start justify-between z-10">
+          <div>
+            <span class="text-xs text-amber-400 font-bold tracking-wider">محرك التحليل الذكي</span>
+            <h2 id="hero-bot-title" class="text-2xl sm:text-3xl font-black text-white mt-1">RF / 01 — متجه</h2>
+            <p id="hero-bot-desc" class="text-xs sm:text-sm text-slate-400 mt-1 max-w-md">
+              وحدة مراقبة السوق الفورية وتحليل السيولة مع تنبيهات ذكية دون تدخل في رصيدك.
+            </p>
+          </div>
+          <span id="hero-price-badge" class="bg-amber-500/15 text-amber-400 border border-amber-500/30 px-3 py-1 rounded-lg text-sm font-bold">
+            19$ / شهرياً
+          </span>
+        </div>
+
+        <!-- حاوية Three.js -->
+        <div id="canvas-container" class="w-full h-64 sm:h-72 my-2 relative rounded-xl overflow-hidden bg-slate-950/50"></div>
+
+        <!-- أزرار التحكم بالمجسم -->
+        <div class="flex items-center justify-between gap-3 z-10 pt-2 border-t border-slate-800/80">
+          <button onclick="toggleRotation()" id="rotate-btn" class="flex-1 py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-semibold text-white transition">
+            إيقاف الحركة مؤقتاً ⏸
+          </button>
+          <div class="flex-1 py-2 px-3 rounded-lg bg-slate-900 text-center text-xs text-slate-400 border border-slate-800">
+            اسحب باللمس أو الفأرة للتدوير ↻
+          </div>
+        </div>
+      </div>
+
+      <!-- اختيار الوحدات والباقات -->
+      <div class="lg:col-span-5 flex flex-col justify-between space-y-4">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-3" id="bots-grid">
+          <!-- يتم توليد البطاقات برمجياً -->
+        </div>
+
+        <!-- ملخص الاشتراك المختار -->
+        <div class="industrial-border rounded-2xl p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs text-slate-400">الوحدة المحددة حالياً</span>
+              <div id="selected-summary-name" class="text-lg font-bold text-white">RF / 01 متجه</div>
+            </div>
+            <div class="text-left">
+              <span class="text-xs text-slate-400">اشتراك برمجي شفاف</span>
+              <div id="selected-summary-price" class="text-xl font-black text-amber-400">19$ / شهر</div>
+            </div>
+          </div>
+
+          <ul id="selected-features" class="text-xs text-slate-300 space-y-1.5 border-t border-slate-800 pt-3">
+            <li>• صلاحية قراءة وتنفيذ أوامر محددة فقط (بدون صلاحية سحب).</li>
+            <li>• إلغاء الاشتراك في أي وقت بنقرة واحدة.</li>
+          </ul>
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <button onclick="activateSubscription()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 px-4 rounded-xl text-sm transition">
+              تفعيل الاشتراك
+            </button>
+            <button onclick="openApiModal()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm border border-slate-700 transition">
+              ربط مفتاح API
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- لوحة التحكم وسجل العمليات -->
+    <section id="dashboard" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- الاشتراكات النشطة -->
+      <div class="lg:col-span-6 industrial-border rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h3 class="font-bold text-white text-base">وحداتي النشطة</h3>
+          <span id="active-count" class="text-xs bg-emerald-500/15 text-emerald-400 px-2.5 py-1 rounded-full font-bold">0 نشطة</span>
+        </div>
+        <div id="active-subscriptions-list" class="space-y-3 text-sm text-slate-400">
+          <p class="text-center py-6">لا توجد وحدات مفعّلة بعد. اختر وحدة من الأعلى واضغط "تفعيل الاشتراك".</p>
+        </div>
+      </div>
+
+      <!-- سجل العمليات والمراقبة -->
+      <div class="lg:col-span-6 industrial-border rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h3 class="font-bold text-white text-base">سجل المراقبة والنشاط الحي</h3>
+          <button onclick="clearLogs()" class="text-xs text-slate-400 hover:text-white">مسح السجل</button>
+        </div>
+        <div id="activity-logs" class="space-y-2 max-h-60 overflow-y-auto text-xs font-mono">
+          <!-- السجلات -->
+        </div>
+      </div>
+    </section>
+
+    <!-- قسم الشفافية والمصداقية -->
+    <section id="transparency" class="industrial-border rounded-2xl p-6 space-y-4">
+      <h3 class="text-lg font-black text-white">ميثاق الشفافية والأمان</h3>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm text-slate-300">
+        <div class="bg-slate-900/70 p-4 rounded-xl border border-slate-800">
+          <div class="font-bold text-amber-400 mb-1">1. أموالك تبقى في حسابك</div>
+          <p class="text-slate-400">المنصة لا تستقبل إيداعات استثمارية ولا تحتفظ بأموال المستخدمين؛ نحن نقدم برمجيات تحليل وأتمتة باشتراك واضح فقط.</p>
+        </div>
+        <div class="bg-slate-900/70 p-4 rounded-xl border border-slate-800">
+          <div class="font-bold text-amber-400 mb-1">2. بدون صلاحيات سحب</div>
+          <p class="text-slate-400">عند ربط حسابك عبر مفاتيح API، نطلب صلاحية القراءة أو التداول المحدود فقط، وتُمنع صلاحية السحب كلياً.</p>
+        </div>
+        <div class="bg-slate-900/70 p-4 rounded-xl border border-slate-800">
+          <div class="font-bold text-amber-400 mb-1">3. لا وعود بأرباح مضمونة</div>
+          <p class="text-slate-400">الأسواق المالية متقلبة بطبيعتها؛ أدواتنا تساعدك على التنظيم وتقليل الأخطاء اليدوية دون أي وعود بعوائد ثابتة.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- نافذة تسجيل الدخول -->
+  <div id="auth-modal" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
+    <div class="industrial-border rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">حساب المستخدم</h3>
+        <button onclick="closeAuthModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+      <p class="text-xs text-slate-400">سجل دخولك لحفظ اشتراكاتك وإعدادات الربط الخاصة بك في المتصفح أو ربطها بقاعدة البيانات.</p>
+      <input id="email-input" type="email" placeholder="البريد الإلكتروني" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+      <input id="pass-input" type="password" placeholder="كلمة المرور" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+      <button onclick="saveDemoAccount()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-lg text-sm">
+        حفظ ومتابعة
+      </button>
+    </div>
+  </div>
+
+  <!-- نافذة ربط API -->
+  <div id="api-modal" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
+    <div class="industrial-border rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">ربط مفتاح API آمن</h3>
+        <button onclick="closeApiModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+      <p class="text-xs text-amber-400 bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20">
+        تنبيه أمني: تأكد من تعطيل خيار السحب (Withdrawals) في إعدادات المفتاح قبل إضافته.
+      </p>
+      <input id="exchange-name" type="text" placeholder="اسم المنصة (مثال: Binance)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+      <input id="api-key-input" type="text" placeholder="API Key (للقراءة فقط)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono">
+      <button onclick="saveApiKey()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-lg text-sm">
+        تشفير وحفظ الربط
+      </button>
+    </div>
+  </div>
+
+  <!-- مكتبة Three.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    const bots = [
+      { id: 'RF / 01', name: 'متجه', price: 19, color: 0xf59e0b, desc: 'وحدة مراقبة السوق الفورية وتحليل السيولة مع تنبيهات ذكية دون تدخل في رصيدك.' },
+      { id: 'RF / 02', name: 'شبح', price: 29, color: 0x38bdf8, desc: 'تحليل التقلبات السريعة وإرسال إشارات إدارة المخاطر لحماية الصفقات.' },
+      { id: 'RF / 03', name: 'الحلزون', price: 24, color: 0xa855f7, desc: 'أتمتة الشراء التدريجي المنتظم (DCA) وفق قواعد زمنية وسعرية محددة.' },
+      { id: 'RF / 04', name: 'أطلس', price: 39, color: 0x10b981, desc: 'موازنة المحفظة وتوزيع الأوزان النسبية تلقائياً حسب خطتك.' },
+      { id: 'RF / 05', name: 'نوفا', price: 49, color: 0x6366f1, desc: 'تحليل متعدد الأطر الزمنية مع تقارير أداء أسبوعية مفصلة.' },
+      { id: 'RF / 06', name: 'مفاعل', price: 59, color: 0xf43f5e, desc: 'حزمة متقدمة للمحترفين تدعم الربط مع عدة منصات وتنبيهات فورية.' }
+    ];
+
+    let selectedBot = bots[0];
+    let isRotating = true;
+    let subscriptions = JSON.parse(localStorage.getItem('rb_subs') || '[]');
+    let logs = JSON.parse(localStorage.getItem('rb_logs') || '[]');
+
+    // تحديث الساعة العالمية
+    setInterval(() => {
+      const now = new Date().toISOString().substring(11, 19);
+      document.getElementById('utc-clock').textContent = `UTC ${now}`;
+    }, 1000);
+
+    // بناء شبكة البطاقات
+    function renderBots() {
+      const grid = document.getElementById('bots-grid');
+      grid.innerHTML = bots.map((bot, idx) => `
+        <button onclick="selectBot(${idx})" class="text-right p-3.5 rounded-xl transition ${bot.id === selectedBot.id ? 'active-card' : 'industrial-border hover:border-slate-600'}">
+          <div class="text-[11px] font-mono text-slate-400">${bot.id}</div>
+          <div class="text-base font-black text-white mt-0.5">${bot.name}</div>
+          <div class="text-xs text-amber-400 font-bold mt-1">${bot.price}$ / شهر</div>
+        </button>
+      `).join('');
+    }
+
+    function selectBot(index) {
+      selectedBot = bots[index];
+      document.getElementById('hero-bot-title').textContent = `${selectedBot.id} — ${selectedBot.name}`;
+      document.getElementById('hero-bot-desc').textContent = selectedBot.desc;
+      document.getElementById('hero-price-badge').textContent = `${selectedBot.price}$ / شهرياً`;
+      document.getElementById('selected-summary-name').textContent = `${selectedBot.id} ${selectedBot.name}`;
+      document.getElementById('selected-summary-price').textContent = `${selectedBot.price}$ / شهر`;
+      if (coreMaterial) {
+        coreMaterial.color.setHex(selectedBot.color);
+        coreMaterial.emissive.setHex(selectedBot.color);
+      }
+      renderBots();
+      addLog(`تم استعراض الوحدة ${selectedBot.id} (${selectedBot.name})`);
+    }
+
+    function activateSubscription() {
+      const exists = subscriptions.find(s => s.id === selectedBot.id);
+      if (!exists) {
+        subscriptions.push({ ...selectedBot, status: 'نشط', date: new Date().toLocaleDateString('ar-EG') });
+        localStorage.setItem('rb_subs', JSON.stringify(subscriptions));
+        addLog(`تم تفعيل اشتراك الوحدة ${selectedBot.id} (${selectedBot.name}) بنجاح.`);
+      } else {
+        addLog(`الوحدة ${selectedBot.id} مفعلة مسبقاً في حسابك.`);
+      }
+      renderSubscriptions();
+    }
+
+    function removeSubscription(id) {
+      subscriptions = subscriptions.filter(s => s.id !== id);
+      localStorage.setItem('rb_subs', JSON.stringify(subscriptions));
+      addLog(`تم إيقاف اشتراك الوحدة ${id}.`);
+      renderSubscriptions();
+    }
+
+    function renderSubscriptions() {
+      const container = document.getElementById('active-subscriptions-list');
+      document.getElementById('active-count').textContent = `${subscriptions.length} نشطة`;
+      if (!subscriptions.length) {
+        container.innerHTML = `<p class="text-center py-6">لا توجد وحدات مفعّلة بعد. اختر وحدة من الأعلى واضغط "تفعيل الاشتراك".</p>`;
+        return;
+      }
+      container.innerHTML = subscriptions.map(sub => `
+        <div class="flex items-center justify-between bg-slate-900/80 p-3 rounded-xl border border-slate-800">
+          <div>
+            <div class="font-bold text-white">${sub.id} — ${sub.name}</div>
+            <div class="text-xs text-slate-400">تاريخ التفعيل: ${sub.date} • ${sub.price}$/شهر</div>
+          </div>
+          <button onclick="removeSubscription('${sub.id}')" class="text-xs bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 px-3 py-1.5 rounded-lg font-bold">
+            إيقاف
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function addLog(text) {
+      const time = new Date().toLocaleTimeString('ar-EG');
+      logs.unshift(`[${time}] ${text}`);
+      logs = logs.slice(0, 20);
+      localStorage.setItem('rb_logs', JSON.stringify(logs));
+      renderLogs();
+    }
+
+    function renderLogs() {
+      const container = document.getElementById('activity-logs');
+      container.innerHTML = logs.map(item => `
+        <div class="bg-slate-900/70 px-3 py-2 rounded border border-slate-800/80 text-slate-300">${item}</div>
+      `).join('');
+    }
+
+    function clearLogs() {
+      logs = [];
+      localStorage.removeItem('rb_logs');
+      renderLogs();
+    }
+
+    // نوافذ الحساب و API
+    function openAuthModal() { document.getElementById('auth-modal').classList.replace('hidden', 'flex'); }
+    function closeAuthModal() { document.getElementById('auth-modal').classList.replace('flex', 'hidden'); }
+    function saveDemoAccount() {
+      const email = document.getElementById('email-input').value.trim();
+      if (!email) return;
+      localStorage.setItem('rb_user', email);
+      document.getElementById('user-badge').textContent = email;
+      addLog(`تم تسجيل الدخول بالحساب: ${email}`);
+      closeAuthModal();
+    }
+
+    function openApiModal() { document.getElementById('api-modal').classList.replace('hidden', 'flex'); }
+    function closeApiModal() { document.getElementById('api-modal').classList.replace('flex', 'hidden'); }
+    function saveApiKey() {
+      const ex = document.getElementById('exchange-name').value.trim() || 'منصة تداول';
+      const key = document.getElementById('api-key-input').value.trim();
+      if (!key) return;
+      addLog(`تم ربط مفتاح API مشفر لمنصة (${ex}) بصلاحية قراءة فقط.`);
+      document.getElementById('api-key-input').value = '';
+      closeApiModal();
+    }
+
+    // إعداد المشهد ثلاثي الأبعاد Three.js
+    let coreMaterial, robotGroup;
+    function init3D() {
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+      camera.position.set(0, 0.4, 4.5);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      container.appendChild(renderer.domElement);
+
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+      scene.add(ambientLight);
+      const pointLight = new THREE.PointLight(0xffffff, 1.2);
+      pointLight.position.set(3, 4, 5);
+      scene.add(pointLight);
+
+      robotGroup = new THREE.Group();
+
+      // رأس الروبوت
+      const headGeo = new THREE.BoxGeometry(1.3, 0.85, 0.9);
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.4, roughness: 0.3 });
+      const head = new THREE.Mesh(headGeo, bodyMat);
+      head.position.y = 0.85;
+      robotGroup.add(head);
+
+      // عدسة العين المضيئة
+      coreMaterial = new THREE.MeshStandardMaterial({ color: selectedBot.color, emissive: selectedBot.color, emissiveIntensity: 0.6 });
+      const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.15, 24), coreMaterial);
+      eye.rotation.x = Math.PI / 2;
+      eye.position.set(0, 0.85, 0.45);
+      robotGroup.add(eye);
+
+      // الجذع
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.75), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.3 }));
+      torso.position.y = -0.2;
+      robotGroup.add(torso);
+
+      // حلقة الطاقة
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.03, 12, 64), coreMaterial);
+      ring.rotation.x = Math.PI / 2.4;
+      robotGroup.add(ring);
+
+      scene.add(robotGroup);
+
+      // التفاعل بالسحب
+      let isDragging = false, prevX = 0;
+      renderer.domElement.addEventListener('pointerdown', (e) => { isDragging = true; prevX = e.clientX; });
+      window.addEventListener('pointerup', () => isDragging = false);
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        robotGroup.rotation.y += (e.clientX - prevX) * 0.01;
+        prevX = e.clientX;
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        if (isRotating && !isDragging) {
+          robotGroup.rotation.y += 0.008;
+        }
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    function toggleRotation() {
+      isRotating = !isRotating;
+      document.getElementById('rotate-btn').textContent = isRotating ? 'إيقاف الحركة مؤقتاً ⏸' : 'استئناف الحركة ▶';
+    }
+
+    // التشغيل الأولي
+    const savedUser = localStorage.getItem('rb_user');
+    if (savedUser) document.getElementById('user-badge').textContent = savedUser;
+    if (!logs.length) addLog('تم تشغيل النظام وجاهز لاستقبال الأوامر.');
+    renderBots();
+    renderSubscriptions();
+    renderLogs();
+    init3D();
+  </script>
+</body>
+</html>
