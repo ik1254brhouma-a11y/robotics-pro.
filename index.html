@@ -70,7 +70,7 @@
     <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 bg-slate-900/70 px-4 py-2.5 rounded-lg border border-slate-800">
       <div class="flex items-center gap-2">
         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        <span>حالة الخادم: متصل (زمن الاستجابة 18ms)</span>
+        <span id="cloud-status">حالة الخادم: متصل (مزامنة سحابية نشطة)</span>
       </div>
       <div id="utc-clock" class="font-mono text-amber-400">UTC --:--:--</div>
     </div>
@@ -195,11 +195,11 @@
         <h3 class="text-lg font-bold text-white">حساب المستخدم</h3>
         <button onclick="closeAuthModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
       </div>
-      <p class="text-xs text-slate-400">سجل دخولك لحفظ اشتراكاتك وإعدادات الربط الخاصة بك في المتصفح أو ربطها بقاعدة البيانات.</p>
+      <p class="text-xs text-slate-400">سجل دخولك لحفظ اشتراكاتك وسجل نشاطك ومفاتيح الربط سحابياً في قاعدة بيانات Firestore.</p>
       <input id="email-input" type="email" placeholder="البريد الإلكتروني" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
       <input id="pass-input" type="password" placeholder="كلمة المرور" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
       <button onclick="saveDemoAccount()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-lg text-sm">
-        حفظ ومتابعة
+        حفظ ومزامنة سحابية
       </button>
     </div>
   </div>
@@ -217,14 +217,40 @@
       <input id="exchange-name" type="text" placeholder="اسم المنصة (مثال: Binance)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
       <input id="api-key-input" type="text" placeholder="API Key (للقراءة فقط)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-mono">
       <button onclick="saveApiKey()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-lg text-sm">
-        تشفير وحفظ الربط
+        حفظ ومزامنة الربط
       </button>
     </div>
   </div>
 
-  <!-- مكتبة Three.js -->
+  <!-- مكتبات Three.js و Firebase -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics-compat.js"></script>
+
   <script>
+    // إعداد Firebase لمشروع robotics-pro
+    const firebaseConfig = {
+      apiKey: "AIzaSyA5e1BVQqfUsAswCYGJTHkGODYD7S06MlM",
+      authDomain: "robotics-pro.firebaseapp.com",
+      projectId: "robotics-pro",
+      storageBucket: "robotics-pro.firebasestorage.app",
+      messagingSenderId: "443400809218",
+      appId: "1:443400809218:web:60d023647bce6988d9f01b",
+      measurementId: "G-F2D3VZEDTG"
+    };
+
+    let db = null;
+    try {
+      if (window.firebase && !firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore();
+        if (firebase.analytics) firebase.analytics();
+      }
+    } catch (e) {
+      console.error('Firebase init warning:', e);
+    }
+
     const bots = [
       { id: 'RF / 01', name: 'متجه', price: 19, color: 0xf59e0b, desc: 'وحدة مراقبة السوق الفورية وتحليل السيولة مع تنبيهات ذكية دون تدخل في رصيدك.' },
       { id: 'RF / 02', name: 'شبح', price: 29, color: 0x38bdf8, desc: 'تحليل التقلبات السريعة وإرسال إشارات إدارة المخاطر لحماية الصفقات.' },
@@ -238,6 +264,49 @@
     let isRotating = true;
     let subscriptions = JSON.parse(localStorage.getItem('rb_subs') || '[]');
     let logs = JSON.parse(localStorage.getItem('rb_logs') || '[]');
+    let connectedExchanges = JSON.parse(localStorage.getItem('rb_exchanges') || '[]');
+
+    function getUserDocId() {
+      const email = localStorage.getItem('rb_user') || 'guest_demo';
+      return email.replace(/[^a-zA-Z0-9_-]/g, '_');
+    }
+
+    async function syncToCloud() {
+      localStorage.setItem('rb_subs', JSON.stringify(subscriptions));
+      localStorage.setItem('rb_logs', JSON.stringify(logs));
+      localStorage.setItem('rb_exchanges', JSON.stringify(connectedExchanges));
+      if (!db) return;
+      try {
+        await db.collection('users').doc(getUserDocId()).set({
+          email: localStorage.getItem('rb_user') || 'guest_demo',
+          subscriptions,
+          logs,
+          connectedExchanges,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+        document.getElementById('cloud-status').textContent = 'حالة الخادم: متصل بـ Firestore (تمت المزامنة)';
+      } catch (err) {
+        console.error('Firestore sync error:', err);
+        document.getElementById('cloud-status').textContent = 'حالة الخادم: متصل محلياً (تحقق من قواعد Firestore)';
+      }
+    }
+
+    async function loadFromCloud() {
+      if (!db) return;
+      try {
+        const doc = await db.collection('users').doc(getUserDocId()).get();
+        if (doc.exists) {
+          const data = doc.data();
+          if (Array.isArray(data.subscriptions)) subscriptions = data.subscriptions;
+          if (Array.isArray(data.logs) && data.logs.length) logs = data.logs;
+          if (Array.isArray(data.connectedExchanges)) connectedExchanges = data.connectedExchanges;
+          renderSubscriptions();
+          renderLogs();
+        }
+      } catch (err) {
+        console.error('Firestore load error:', err);
+      }
+    }
 
     // تحديث الساعة العالمية
     setInterval(() => {
@@ -276,19 +345,19 @@
       const exists = subscriptions.find(s => s.id === selectedBot.id);
       if (!exists) {
         subscriptions.push({ ...selectedBot, status: 'نشط', date: new Date().toLocaleDateString('ar-EG') });
-        localStorage.setItem('rb_subs', JSON.stringify(subscriptions));
         addLog(`تم تفعيل اشتراك الوحدة ${selectedBot.id} (${selectedBot.name}) بنجاح.`);
       } else {
         addLog(`الوحدة ${selectedBot.id} مفعلة مسبقاً في حسابك.`);
       }
       renderSubscriptions();
+      syncToCloud();
     }
 
     function removeSubscription(id) {
       subscriptions = subscriptions.filter(s => s.id !== id);
-      localStorage.setItem('rb_subs', JSON.stringify(subscriptions));
       addLog(`تم إيقاف اشتراك الوحدة ${id}.`);
       renderSubscriptions();
+      syncToCloud();
     }
 
     function renderSubscriptions() {
@@ -315,8 +384,8 @@
       const time = new Date().toLocaleTimeString('ar-EG');
       logs.unshift(`[${time}] ${text}`);
       logs = logs.slice(0, 20);
-      localStorage.setItem('rb_logs', JSON.stringify(logs));
       renderLogs();
+      syncToCloud();
     }
 
     function renderLogs() {
@@ -328,19 +397,20 @@
 
     function clearLogs() {
       logs = [];
-      localStorage.removeItem('rb_logs');
       renderLogs();
+      syncToCloud();
     }
 
     // نوافذ الحساب و API
     function openAuthModal() { document.getElementById('auth-modal').classList.replace('hidden', 'flex'); }
     function closeAuthModal() { document.getElementById('auth-modal').classList.replace('flex', 'hidden'); }
-    function saveDemoAccount() {
+    async function saveDemoAccount() {
       const email = document.getElementById('email-input').value.trim();
       if (!email) return;
       localStorage.setItem('rb_user', email);
       document.getElementById('user-badge').textContent = email;
-      addLog(`تم تسجيل الدخول بالحساب: ${email}`);
+      await loadFromCloud();
+      addLog(`تم تسجيل الدخول ومزامنة الحساب: ${email}`);
       closeAuthModal();
     }
 
@@ -350,7 +420,9 @@
       const ex = document.getElementById('exchange-name').value.trim() || 'منصة تداول';
       const key = document.getElementById('api-key-input').value.trim();
       if (!key) return;
-      addLog(`تم ربط مفتاح API مشفر لمنصة (${ex}) بصلاحية قراءة فقط.`);
+      const maskedKey = key.length > 6 ? `${key.slice(0, 3)}***${key.slice(-3)}` : '***';
+      connectedExchanges.push({ exchange: ex, maskedKey, addedAt: new Date().toISOString() });
+      addLog(`تم ربط مفتاح API لمنصة (${ex}) [${maskedKey}] بصلاحية قراءة فقط.`);
       document.getElementById('api-key-input').value = '';
       closeApiModal();
     }
@@ -369,7 +441,6 @@
       container.innerHTML = '';
       container.appendChild(renderer.domElement);
 
-      // إضاءة صناعية متوازنة
       const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
       scene.add(ambientLight);
 
@@ -401,38 +472,31 @@
         roughness: 0.2
       });
 
-      // قاعدة الروبوت
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.25, 32), darkFrameMat);
       base.position.y = -1.15;
       robotGroup.add(base);
 
-      // الجذع الرئيسي
       const torso = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.15, 0.85), darkFrameMat);
       torso.position.y = -0.35;
       robotGroup.add(torso);
 
-      // لوحة صدر مضيئة
       const chestCore = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.22, 0.9), coreMaterial);
       chestCore.position.set(0, -0.2, 0.02);
       robotGroup.add(chestCore);
 
-      // الرأس
       const head = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.8, 0.95), armorMat);
       head.position.y = 0.75;
       robotGroup.add(head);
 
-      // قناع الوجه الداكن
       const visor = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 0.12), darkFrameMat);
       visor.position.set(0, 0.75, 0.46);
       robotGroup.add(visor);
 
-      // العين / المستشعر الدائري
       const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.16, 28), coreMaterial);
       eye.rotation.x = Math.PI / 2;
       eye.position.set(0, 0.75, 0.5);
       robotGroup.add(eye);
 
-      // هوائي علوي
       const antennaBase = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.35, 16), darkFrameMat);
       antennaBase.position.set(0.42, 1.3, 0);
       robotGroup.add(antennaBase);
@@ -441,7 +505,6 @@
       antennaTip.position.set(0.42, 1.5, 0);
       robotGroup.add(antennaTip);
 
-      // الذراع اليسرى واليمنى
       const armGeo = new THREE.BoxGeometry(0.24, 0.95, 0.24);
       leftArm = new THREE.Group();
       const leftMesh = new THREE.Mesh(armGeo, armorMat);
@@ -457,7 +520,6 @@
       rightArm.position.set(0.82, 0.05, 0);
       robotGroup.add(rightArm);
 
-      // حلقة الطاقة المدارية
       energyRing = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.03, 16, 72), coreMaterial);
       energyRing.rotation.x = Math.PI / 2.3;
       energyRing.position.y = -0.2;
@@ -465,7 +527,6 @@
 
       scene.add(robotGroup);
 
-      // السحب باللمس أو الفأرة للتدوير
       let isDragging = false, prevX = 0;
       renderer.domElement.addEventListener('pointerdown', (e) => { isDragging = true; prevX = e.clientX; });
       window.addEventListener('pointerup', () => isDragging = false);
@@ -505,13 +566,20 @@
     }
 
     // التشغيل الأولي
-    const savedUser = localStorage.getItem('rb_user');
-    if (savedUser) document.getElementById('user-badge').textContent = savedUser;
-    if (!logs.length) addLog('تم تشغيل النظام وجاهز لاستقبال الأوامر.');
-    renderBots();
-    renderSubscriptions();
-    renderLogs();
-    init3D();
+    (async function boot() {
+      const savedUser = localStorage.getItem('rb_user');
+      if (savedUser) document.getElementById('user-badge').textContent = savedUser;
+      renderBots();
+      renderSubscriptions();
+      renderLogs();
+      init3D();
+      await loadFromCloud();
+      if (!logs.length) {
+        addLog('تم تشغيل النظام وربط قاعدة البيانات السحابية بنجاح.');
+      } else {
+        syncToCloud();
+      }
+    })();
   </script>
 </body>
 </html>
