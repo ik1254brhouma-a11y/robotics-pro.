@@ -80,44 +80,63 @@ window.addEventListener("error", function (e) {
     ["auth-modal", "api-modal"].forEach(id => $(id).addEventListener("click", e => { if (e.target === $(id)) closeModal(id); }));
 
     /* المزامنة: للمستخدم المسجّل فقط وبمعرّف uid */
-    async function syncCloud() {
+    let syncOk = true, cloudReady = false, pendingSync = Promise.resolve();
+    function syncCloud() {
       store.set("rb_running_bots", runningBots);
       store.set("rb_trade_logs", tradeLogs);
       store.set("rb_exchanges", connectedExchanges);
-      if (!user) return;
-      if (!db) return setStatus("الخدمة السحابية غير متاحة", false);
-      try {
-        await db.collection("users").doc(user.uid).set({
-          runningBots, tradeLogs, connectedExchanges, updatedAt: new Date().toISOString()
-        }, { merge: true });
-        setStatus("متصل • تم حفظ بياناتك في حسابك", true);
-      } catch (err) {
-        setStatus(`فشلت المزامنة (${err.code || err.message})`, false);
-      }
+      if (!user || !db) return pendingSync;
+      if (!cloudReady) { syncOk = false; setStatus("لم يكتمل تحميل حسابك، لم يُحفظ التغيير. أعد تحميل الصفحة.", false); return pendingSync; }
+      const uid = user.uid;
+      const snapshot = JSON.parse(JSON.stringify({ runningBots, tradeLogs, connectedExchanges }));
+      pendingSync = pendingSync.then(async () => {
+        setStatus("جاري الحفظ في حسابك…", null);
+        try {
+          const write = db.collection("users").doc(uid).set({ ...snapshot, updatedAt: new Date().toISOString() }, { merge: true });
+          await Promise.race([write, new Promise((_, rej) => setTimeout(() => rej({ code: "timeout" }), 20000))]);
+          syncOk = true;
+          setStatus(`متصل • تم الحفظ ${timeNow()} (روبوتات: ${snapshot.runningBots.length})`, true);
+        } catch (err) {
+          syncOk = false;
+          setStatus(`لم يتأكد الحفظ (${err.code || err.message}) — تحقق من الشبكة`, false);
+        }
+      });
+      return pendingSync;
     }
 
     async function loadCloud() {
       if (!db || !user) return;
+      cloudReady = false;
       try {
-        const snap = await db.collection("users").doc(user.uid).get();
+        /* قراءة من الخادم فقط: لا نثق بنسخة مخبأة قد تبدو فارغة */
+        const snap = await db.collection("users").doc(user.uid).get({ source: "server" });
         if (snap.exists) {
           const d = snap.data();
           runningBots = Array.isArray(d.runningBots) ? d.runningBots : [];
           tradeLogs = Array.isArray(d.tradeLogs) ? d.tradeLogs : [];
           connectedExchanges = Array.isArray(d.connectedExchanges) ? d.connectedExchanges : [];
-          setStatus("متصل • تم تحميل بيانات حسابك", true);
+          setStatus(`متصل • تم تحميل حسابك (روبوتات: ${runningBots.length}، سجلات: ${tradeLogs.length})`, true);
         } else {
-          await syncCloud();
+          setStatus("حساب جديد: لا توجد بيانات محفوظة بعد", true);
         }
+        cloudReady = true;
       } catch (err) {
-        setStatus(`تعذّر تحميل البيانات (${err.code || err.message})`, false);
+        setStatus(`تعذّر تحميل حسابك (${err.code || err.message}) — لن يُكتب شيء حتى ينجح التحميل`, false);
       }
       renderAll();
     }
 
     /* الحساب */
-    function onAuthBtn() {
-      if (user && auth) { auth.signOut(); return; }
+    let forceLogout = false;
+    async function onAuthBtn() {
+      if (user && auth) {
+        setStatus("جاري التأكد من حفظ بياناتك…", null);
+        await syncCloud();
+        if (!syncOk && !forceLogout) { forceLogout = true; toast("لم يتأكد حفظ بياناتك. اضغط خروج مرة أخرى للخروج رغم ذلك.", true); return; }
+        forceLogout = false;
+        auth.signOut();
+        return;
+      }
       $("auth-msg").textContent = "";
       openModal("auth-modal");
     }
@@ -181,6 +200,7 @@ window.addEventListener("error", function (e) {
             await loadCloud();
           } else {
             if (wasUser) {
+              cloudReady = false;
               runningBots = []; tradeLogs = []; connectedExchanges = [];
               ["rb_running_bots", "rb_trade_logs", "rb_exchanges"].forEach(store.del);
             }
