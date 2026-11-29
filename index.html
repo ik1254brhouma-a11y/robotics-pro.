@@ -208,6 +208,15 @@
 
 
   <script src="app.js?v=5" defer></script>
-  <script>setTimeout(function(){if(!window.__rbBooted){var b=document.getElementById("err-bar");if(b){b.textContent="لم يعمل ملف app.js: ارفعه بجانب index.html وبنفس الاسم ثم حدّث الصفحة.";b.style.display="block";}}},8000);</script>
+  <script>
+(function(){
+  var b=document.getElementById("err-bar");
+  function show(m){ if(b){ b.textContent=m; b.dataset.w="1"; b.style.display="block"; } }
+  setTimeout(function(){ if(!window.__rbBooted) show("الشبكة بطيئة: التطبيق ما زال قيد التحميل، انتظر قليلاً ولا تغلق الصفحة…"); }, 8000);
+  setTimeout(function(){ if(!window.__rbBooted) show("لم يعمل app.js: تأكد أنه مرفوع بجانب index.html وبنفس الاسم، أو أعد المحاولة على شبكة أفضل."); }, 60000);
+  var t=setInterval(function(){ if(window.__rbBooted){ if(b && b.dataset.w){ b.style.display="none"; } clearInterval(t); } }, 1000);
+})();
+</script>
 </body>
-</html>
+                                                                            </html>
+    
